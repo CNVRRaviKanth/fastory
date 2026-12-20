@@ -109,17 +109,31 @@ def validate_project(
     config: Optional[FastoryConfig] = None
     managed = (project_root / CONFIG_FILENAME).is_file()
 
+    config_error: Optional[str] = None
+
     if managed:
-        config = FastoryConfig.load(project_root)
-        arch = architecture or config.architecture
-    else:
-        arch = architecture or _detect_architecture(project_root)
+        try:
+            config = FastoryConfig.load(project_root)
+        except (ValueError, KeyError, TypeError, AttributeError) as exc:
+            config_error = f"{type(exc).__name__}: {exc}"
+
+    arch = architecture or (config.architecture if config else _detect_architecture(project_root))
 
     report = ValidationReport(
         project_root=project_root,
         architecture=arch,
         managed_by_fastory=managed,
     )
+
+    if config_error:
+        report.results.append(
+            CheckResult(
+                "ERROR",
+                "Config",
+                f"Invalid {CONFIG_FILENAME} ({config_error})",
+                suggestion=f"Fix the JSON and field values in {CONFIG_FILENAME}.",
+            )
+        )
 
     # 1. Essential entrypoint & config files
     entrypoint = project_root / ("app/main.py" if arch == Architecture.MINIMAL else "main.py")
@@ -156,8 +170,9 @@ def validate_project(
         )
 
     # 2. Architecture directories & __init__.py
-    if arch == Architecture.CUSTOM and config and config.custom_dirs:
-        required_dirs, recommended_dirs = config.custom_dirs, []
+    if arch == Architecture.CUSTOM:
+        # A custom project only needs the folders its owner asked for (possibly none).
+        required_dirs, recommended_dirs = (config.custom_dirs if config else []), []
     else:
         required_dirs, recommended_dirs = _expected_dirs(arch)
     for d in required_dirs:

@@ -367,7 +367,14 @@ def add_dir_cmd(
 
 @app.command()
 def check(
-    path: Path = typer.Option(Path("."), "--path", "-p", help="Path to the FastAPI project root."),
+    path: Optional[Path] = typer.Option(
+        None,
+        "--path",
+        "-p",
+        exists=True,
+        file_okay=False,
+        help="Path to the FastAPI project root (defaults to the enclosing Fastory project, else the current directory).",
+    ),
     arch: Optional[Architecture] = typer.Option(
         None,
         "--arch",
@@ -376,7 +383,7 @@ def check(
     ),
 ) -> None:
     """Inspect an existing FastAPI project for structure, dependencies, and config issues."""
-    report = validate_project(path, architecture=arch)
+    report = validate_project(path or find_project_root() or Path.cwd(), architecture=arch)
 
     table = Table(title=f"Fastory Project Check ({report.architecture.value})")
     table.add_column("Status", style="bold", width=8)
