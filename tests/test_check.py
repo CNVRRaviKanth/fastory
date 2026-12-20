@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
+import pytest
 from typer.testing import CliRunner
 
 from fastory.cli import app
@@ -57,3 +58,38 @@ def test_check_minimal_checks_schemas_file(tmp_path: Path) -> None:
     report = validate_project(project)
     messages = [r.message for r in report.results]
     assert any("app/schemas.py" in m for m in messages)
+
+
+def _create(tmp_path: Path, name: str, arch: str) -> Path:
+    res = runner.invoke(app, ["create", name, "--arch", arch, "--no-input", "--dir", str(tmp_path)])
+    assert res.exit_code == 0, res.output
+    return tmp_path / name
+
+
+def test_check_fresh_custom_project_passes(tmp_path: Path) -> None:
+    project = _create(tmp_path, "custom_app", "custom")
+
+    report = validate_project(project)
+    assert report.error_count == 0, [r.message for r in report.results]
+    assert report.warning_count == 0, [r.message for r in report.results]
+
+
+def test_check_from_subdirectory_uses_project_root(tmp_path: Path, monkeypatch) -> None:
+    project = _create(tmp_path, "sub_app", "layered")
+    monkeypatch.chdir(project / "routes")
+
+    res = runner.invoke(app, ["check"])
+    assert res.exit_code == 0, res.output
+
+
+def test_check_rejects_nonexistent_path(tmp_path: Path) -> None:
+    res = runner.invoke(app, ["check", "--path", str(tmp_path / "nope")])
+    assert res.exit_code == 2, res.output
+
+
+@pytest.mark.parametrize("content", ["{bad", "{}", "[]", '{"project_name": "x", "architecture": "zzz"}'])
+def test_check_reports_invalid_config(tmp_path: Path, content: str) -> None:
+    (tmp_path / ".fastory.json").write_text(content, encoding="utf-8")
+
+    report = validate_project(tmp_path)
+    assert any(r.status == "ERROR" and ".fastory.json" in r.message for r in report.results)
