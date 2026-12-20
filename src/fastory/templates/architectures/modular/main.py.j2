@@ -1,0 +1,14 @@
+"""Application entrypoint for {{ project_name }}."""
+
+from fastapi import FastAPI
+
+from core.config import settings
+from modules.health.router import router as health_router
+
+app = FastAPI(
+    title=settings.APP_NAME,
+    debug=settings.DEBUG,
+)
+
+app.include_router(health_router)
+# fastory:routers

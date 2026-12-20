@@ -1,0 +1,149 @@
+"""API routes for {{ entity_pascal }}."""
+
+from fastapi import APIRouter, Depends, HTTPException, status
+{% if orm in ("sqlalchemy", "sqlmodel") %}
+{% if orm == "sqlalchemy" %}
+from sqlalchemy.orm import Session
+{% else %}
+from sqlmodel import Session
+{% endif %}
+{% if architecture == "minimal" %}
+from app.database import get_db
+{% else %}
+from core.database import get_db
+{% endif %}
+{% endif %}
+
+{% if architecture == "minimal" %}
+from app.schemas_{{ entity_snake }} import (
+    {{ entity_pascal }}Create,
+    {{ entity_pascal }}Read,
+    {{ entity_pascal }}Update,
+)
+{% elif architecture == "modular" %}
+from modules.{{ entity_snake }}.schemas import (
+    {{ entity_pascal }}Create,
+    {{ entity_pascal }}Read,
+    {{ entity_pascal }}Update,
+)
+from modules.{{ entity_snake }}.service import {{ entity_pascal }}Service
+{% else %}
+from schemas.{{ entity_snake }} import (
+    {{ entity_pascal }}Create,
+    {{ entity_pascal }}Read,
+    {{ entity_pascal }}Update,
+)
+from services.{{ entity_snake }} import {{ entity_pascal }}Service
+{% endif %}
+
+router = APIRouter(prefix="/{{ entity_plural }}", tags=["{{ entity_pascal }}"])
+
+{% if crud %}
+{% if architecture == "minimal" %}
+_ITEMS_DB: dict[int, dict] = {}
+_NEXT_ID: int = 1
+
+
+@router.get("", response_model=list[{{ entity_pascal }}Read])
+def list_{{ entity_plural }}(skip: int = 0, limit: int = 100) -> list[dict]:
+    values = list(_ITEMS_DB.values())
+    return values[skip : skip + limit]
+
+
+@router.get("/{item_id}", response_model={{ entity_pascal }}Read)
+def get_{{ entity_snake }}(item_id: int) -> dict:
+    item = _ITEMS_DB.get(item_id)
+    if not item:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="{{ entity_pascal }} not found")
+    return item
+
+
+@router.post("", response_model={{ entity_pascal }}Read, status_code=status.HTTP_201_CREATED)
+def create_{{ entity_snake }}(payload: {{ entity_pascal }}Create) -> dict:
+    global _NEXT_ID
+    item = {"id": _NEXT_ID, **payload.model_dump()}
+    _ITEMS_DB[_NEXT_ID] = item
+    _NEXT_ID += 1
+    return item
+
+
+@router.put("/{item_id}", response_model={{ entity_pascal }}Read)
+def update_{{ entity_snake }}(item_id: int, payload: {{ entity_pascal }}Update) -> dict:
+    item = _ITEMS_DB.get(item_id)
+    if not item:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="{{ entity_pascal }} not found")
+    item.update(payload.model_dump(exclude_unset=True))
+    return item
+
+
+@router.delete("/{item_id}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_{{ entity_snake }}(item_id: int) -> None:
+    if item_id not in _ITEMS_DB:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="{{ entity_pascal }} not found")
+    _ITEMS_DB.pop(item_id)
+{% else %}
+
+{% if orm in ("sqlalchemy", "sqlmodel") %}
+def get_service(db: Session = Depends(get_db)) -> {{ entity_pascal }}Service:
+    return {{ entity_pascal }}Service(db)
+{% else %}
+def get_service() -> {{ entity_pascal }}Service:
+    return {{ entity_pascal }}Service()
+{% endif %}
+
+
+@router.get("", response_model=list[{{ entity_pascal }}Read])
+def list_{{ entity_plural }}(
+    skip: int = 0,
+    limit: int = 100,
+    service: {{ entity_pascal }}Service = Depends(get_service),
+):
+    return service.list_items(skip=skip, limit=limit)
+
+
+@router.get("/{item_id}", response_model={{ entity_pascal }}Read)
+def get_{{ entity_snake }}(
+    item_id: int,
+    service: {{ entity_pascal }}Service = Depends(get_service),
+):
+    item = service.get_item(item_id)
+    if not item:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="{{ entity_pascal }} not found")
+    return item
+
+
+@router.post("", response_model={{ entity_pascal }}Read, status_code=status.HTTP_201_CREATED)
+def create_{{ entity_snake }}(
+    payload: {{ entity_pascal }}Create,
+    service: {{ entity_pascal }}Service = Depends(get_service),
+):
+    return service.create_item(payload)
+
+
+@router.put("/{item_id}", response_model={{ entity_pascal }}Read)
+def update_{{ entity_snake }}(
+    item_id: int,
+    payload: {{ entity_pascal }}Update,
+    service: {{ entity_pascal }}Service = Depends(get_service),
+):
+    item = service.update_item(item_id, payload)
+    if not item:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="{{ entity_pascal }} not found")
+    return item
+
+
+@router.delete("/{item_id}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_{{ entity_snake }}(
+    item_id: int,
+    service: {{ entity_pascal }}Service = Depends(get_service),
+) -> None:
+    deleted = service.delete_item(item_id)
+    if not deleted:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="{{ entity_pascal }} not found")
+{% endif %}
+{% else %}
+@router.get("")
+def list_{{ entity_plural }}() -> list[dict]:
+    """List {{ entity_plural }}."""
+    return []
+{% endif %}

@@ -1,0 +1,53 @@
+"""Service layer for {{ entity_pascal }}."""
+
+{% if orm in ("sqlalchemy", "sqlmodel") %}
+{% if orm == "sqlalchemy" %}
+from sqlalchemy.orm import Session
+{% else %}
+from sqlmodel import Session
+{% endif %}
+{% endif %}
+
+{% if architecture == "modular" %}
+from modules.{{ entity_snake }}.models import {{ entity_pascal }}
+from modules.{{ entity_snake }}.repository import {{ entity_pascal }}Repository
+from modules.{{ entity_snake }}.schemas import {{ entity_pascal }}Create, {{ entity_pascal }}Update
+{% else %}
+from models.{{ entity_snake }} import {{ entity_pascal }}
+from repositories.{{ entity_snake }} import {{ entity_pascal }}Repository
+from schemas.{{ entity_snake }} import {{ entity_pascal }}Create, {{ entity_pascal }}Update
+{% endif %}
+
+
+class {{ entity_pascal }}Service:
+    """Business logic for {{ entity_pascal }}."""
+
+{% if orm in ("sqlalchemy", "sqlmodel") %}
+    def __init__(self, db: Session) -> None:
+        self.repository = {{ entity_pascal }}Repository(db)
+{% else %}
+    def __init__(self) -> None:
+        self.repository = {{ entity_pascal }}Repository()
+{% endif %}
+
+    def list_items(self, skip: int = 0, limit: int = 100) -> list[{{ entity_pascal }}]:
+        return self.repository.get_all(skip=skip, limit=limit)
+
+    def get_item(self, item_id: int) -> {{ entity_pascal }} | None:
+        return self.repository.get_by_id(item_id)
+
+    def create_item(self, payload: {{ entity_pascal }}Create) -> {{ entity_pascal }}:
+        return self.repository.create(payload)
+
+    def update_item(self, item_id: int, payload: {{ entity_pascal }}Update) -> {{ entity_pascal }} | None:
+        item = self.repository.get_by_id(item_id)
+        if not item:
+            return None
+        return self.repository.update(item, payload)
+
+    def delete_item(self, item_id: int) -> bool:
+        item = self.repository.get_by_id(item_id)
+        if not item:
+            return False
+        self.repository.delete(item)
+        return True

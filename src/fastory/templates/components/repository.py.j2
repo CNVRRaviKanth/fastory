@@ -1,0 +1,125 @@
+"""Repository layer for {{ entity_pascal }}."""
+
+{% if orm == "sqlalchemy" %}
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+{% if architecture == "modular" %}
+from modules.{{ entity_snake }}.models import {{ entity_pascal }}
+from modules.{{ entity_snake }}.schemas import {{ entity_pascal }}Create, {{ entity_pascal }}Update
+{% else %}
+from models.{{ entity_snake }} import {{ entity_pascal }}
+from schemas.{{ entity_snake }} import {{ entity_pascal }}Create, {{ entity_pascal }}Update
+{% endif %}
+
+
+class {{ entity_pascal }}Repository:
+    """Data access operations for {{ entity_pascal }}."""
+
+    def __init__(self, db: Session) -> None:
+        self.db = db
+
+    def get_all(self, skip: int = 0, limit: int = 100) -> list[{{ entity_pascal }}]:
+        stmt = select({{ entity_pascal }}).offset(skip).limit(limit)
+        return list(self.db.scalars(stmt).all())
+
+    def get_by_id(self, item_id: int) -> {{ entity_pascal }} | None:
+        return self.db.get({{ entity_pascal }}, item_id)
+
+    def create(self, payload: {{ entity_pascal }}Create) -> {{ entity_pascal }}:
+        item = {{ entity_pascal }}(**payload.model_dump())
+        self.db.add(item)
+        self.db.commit()
+        self.db.refresh(item)
+        return item
+
+    def update(self, item: {{ entity_pascal }}, payload: {{ entity_pascal }}Update) -> {{ entity_pascal }}:
+        for field, value in payload.model_dump(exclude_unset=True).items():
+            setattr(item, field, value)
+        self.db.commit()
+        self.db.refresh(item)
+        return item
+
+    def delete(self, item: {{ entity_pascal }}) -> None:
+        self.db.delete(item)
+        self.db.commit()
+{% elif orm == "sqlmodel" %}
+from sqlmodel import Session, select
+
+{% if architecture == "modular" %}
+from modules.{{ entity_snake }}.models import {{ entity_pascal }}
+from modules.{{ entity_snake }}.schemas import {{ entity_pascal }}Create, {{ entity_pascal }}Update
+{% else %}
+from models.{{ entity_snake }} import {{ entity_pascal }}
+from schemas.{{ entity_snake }} import {{ entity_pascal }}Create, {{ entity_pascal }}Update
+{% endif %}
+
+
+class {{ entity_pascal }}Repository:
+    """Data access operations for {{ entity_pascal }}."""
+
+    def __init__(self, db: Session) -> None:
+        self.db = db
+
+    def get_all(self, skip: int = 0, limit: int = 100) -> list[{{ entity_pascal }}]:
+        stmt = select({{ entity_pascal }}).offset(skip).limit(limit)
+        return list(self.db.exec(stmt).all())
+
+    def get_by_id(self, item_id: int) -> {{ entity_pascal }} | None:
+        return self.db.get({{ entity_pascal }}, item_id)
+
+    def create(self, payload: {{ entity_pascal }}Create) -> {{ entity_pascal }}:
+        item = {{ entity_pascal }}(**payload.model_dump())
+        self.db.add(item)
+        self.db.commit()
+        self.db.refresh(item)
+        return item
+
+    def update(self, item: {{ entity_pascal }}, payload: {{ entity_pascal }}Update) -> {{ entity_pascal }}:
+        for field, value in payload.model_dump(exclude_unset=True).items():
+            setattr(item, field, value)
+        self.db.add(item)
+        self.db.commit()
+        self.db.refresh(item)
+        return item
+
+    def delete(self, item: {{ entity_pascal }}) -> None:
+        self.db.delete(item)
+        self.db.commit()
+{% else %}
+{% if architecture == "modular" %}
+from modules.{{ entity_snake }}.models import {{ entity_pascal }}
+from modules.{{ entity_snake }}.schemas import {{ entity_pascal }}Create, {{ entity_pascal }}Update
+{% else %}
+from models.{{ entity_snake }} import {{ entity_pascal }}
+from schemas.{{ entity_snake }} import {{ entity_pascal }}Create, {{ entity_pascal }}Update
+{% endif %}
+
+
+class {{ entity_pascal }}Repository:
+    """In-memory repository for {{ entity_pascal }} (replace with database queries)."""
+
+    _items: dict[int, {{ entity_pascal }}] = {}
+    _next_id: int = 1
+
+    def get_all(self, skip: int = 0, limit: int = 100) -> list[{{ entity_pascal }}]:
+        values = list(self._items.values())
+        return values[skip : skip + limit]
+
+    def get_by_id(self, item_id: int) -> {{ entity_pascal }} | None:
+        return self._items.get(item_id)
+
+    def create(self, payload: {{ entity_pascal }}Create) -> {{ entity_pascal }}:
+        item = {{ entity_pascal }}(id=self._next_id, **payload.model_dump())
+        self._items[self._next_id] = item
+        self.__class__._next_id += 1
+        return item
+
+    def update(self, item: {{ entity_pascal }}, payload: {{ entity_pascal }}Update) -> {{ entity_pascal }}:
+        for field, value in payload.model_dump(exclude_unset=True).items():
+            setattr(item, field, value)
+        return item
+
+    def delete(self, item: {{ entity_pascal }}) -> None:
+        self._items.pop(item.id, None)
+{% endif %}

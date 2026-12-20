@@ -1,0 +1,45 @@
+"""{{ entity_pascal }} model."""
+
+{% if orm == "sqlalchemy" %}
+from sqlalchemy import String
+from sqlalchemy.orm import Mapped, mapped_column
+
+{% if architecture == "minimal" %}
+from app.database import Base
+{% else %}
+from core.database import Base
+{% endif %}
+
+
+class {{ entity_pascal }}(Base):
+    """{{ entity_pascal }} database model."""
+
+    __tablename__ = "{{ entity_plural }}"
+
+    id: Mapped[int] = mapped_column(primary_key=True, index=True)
+    name: Mapped[str] = mapped_column(String(255), nullable=False)
+    description: Mapped[str | None] = mapped_column(String(500), nullable=True)
+{% elif orm == "sqlmodel" %}
+from sqlmodel import Field, SQLModel
+
+
+class {{ entity_pascal }}(SQLModel, table=True):
+    """{{ entity_pascal }} database model."""
+
+    __tablename__ = "{{ entity_plural }}"
+
+    id: int | None = Field(default=None, primary_key=True)
+    name: str = Field(max_length=255)
+    description: str | None = Field(default=None, max_length=500)
+{% else %}
+from dataclasses import dataclass
+
+
+@dataclass
+class {{ entity_pascal }}:
+    """{{ entity_pascal }} domain model."""
+
+    id: int
+    name: str
+    description: str | None = None
+{% endif %}

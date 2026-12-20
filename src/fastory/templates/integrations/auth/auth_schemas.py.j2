@@ -1,0 +1,23 @@
+"""Authentication request and response schemas."""
+
+from pydantic import BaseModel, EmailStr
+
+
+class UserRegister(BaseModel):
+    """Payload for user registration."""
+
+    email: str
+    password: str
+
+
+class Token(BaseModel):
+    """JWT access token response."""
+
+    access_token: str
+    token_type: str = "bearer"
+
+
+class TokenData(BaseModel):
+    """Decoded token subject."""
+
+    sub: str | None = None

@@ -1,0 +1,32 @@
+# {{ project_name }}
+
+Generated with **Fastory** (`{{ architecture }}` architecture).
+
+## Setup
+
+```bash
+python -m venv .venv
+source .venv/bin/activate  # On Windows: .venv\Scripts\activate
+pip install -r requirements.txt
+cp .env.example .env
+```
+
+## Run the Server
+
+```bash
+{% if architecture == "minimal" %}
+uvicorn app.main:app --reload
+{% else %}
+uvicorn main:app --reload
+{% endif %}
+```
+
+API docs will be available at:
+- Swagger UI: http://127.0.0.1:8000/docs
+- ReDoc: http://127.0.0.1:8000/redoc
+
+## Run Tests
+
+```bash
+pytest
+```

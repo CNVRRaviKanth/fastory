@@ -1,0 +1,21 @@
+fastapi>=0.115.0
+uvicorn[standard]>=0.30.0
+pydantic>=2.9.0
+pydantic-settings>=2.5.0
+pytest>=8.0.0
+httpx>=0.27.0
+{% if orm == "sqlalchemy" %}
+sqlalchemy>=2.0.30
+{% elif orm == "sqlmodel" %}
+sqlmodel>=0.0.22
+{% endif %}
+{% if database == "postgresql" %}
+psycopg[binary]>=3.2.0
+{% elif database == "mysql" %}
+pymysql>=1.1.0
+{% endif %}
+{% if auth == "jwt" %}
+pyjwt>=2.9.0
+passlib[bcrypt]>=1.7.4
+python-multipart>=0.0.12
+{% endif %}

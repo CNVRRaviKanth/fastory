@@ -1,0 +1,28 @@
+"""Application settings loaded from environment variables."""
+
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+class Settings(BaseSettings):
+    """Configuration settings for {{ project_name }}."""
+
+    APP_NAME: str = "{{ project_name }}"
+    APP_ENV: str = "development"
+    DEBUG: bool = True
+{% if database != "none" %}
+    DATABASE_URL: str = ""
+{% endif %}
+{% if auth == "jwt" %}
+    SECRET_KEY: str = "change-this-secret-key-in-production"
+    ALGORITHM: str = "HS256"
+    ACCESS_TOKEN_EXPIRE_MINUTES: int = 30
+{% endif %}
+
+    model_config = SettingsConfigDict(
+        env_file=".env",
+        env_file_encoding="utf-8",
+        extra="ignore",
+    )
+
+
+settings = Settings()

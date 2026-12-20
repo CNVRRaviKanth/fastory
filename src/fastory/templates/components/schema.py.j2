@@ -1,0 +1,29 @@
+"""Pydantic schemas for {{ entity_pascal }}."""
+
+from pydantic import BaseModel, ConfigDict
+
+
+class {{ entity_pascal }}Base(BaseModel):
+    """Shared {{ entity_pascal }} fields."""
+
+    name: str
+    description: str | None = None
+
+
+class {{ entity_pascal }}Create({{ entity_pascal }}Base):
+    """Schema for creating a {{ entity_pascal }}."""
+
+
+class {{ entity_pascal }}Update(BaseModel):
+    """Schema for updating a {{ entity_pascal }}."""
+
+    name: str | None = None
+    description: str | None = None
+
+
+class {{ entity_pascal }}Read({{ entity_pascal }}Base):
+    """Schema for reading a {{ entity_pascal }}."""
+
+    id: int
+
+    model_config = ConfigDict(from_attributes=True)
