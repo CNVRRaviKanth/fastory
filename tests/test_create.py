@@ -183,3 +183,19 @@ def test_create_without_name_prompts_for_project_name(tmp_path: Path, monkeypatc
     result = runner.invoke(app, ["create", "--dir", str(tmp_path)])
     assert result.exit_code == 0, result.output
     assert (tmp_path / "prompted_app/app/main.py").is_file()
+
+
+def test_create_rejects_existing_directory(tmp_path: Path) -> None:
+    # Empty existing directory should be rejected
+    empty_dir = tmp_path / "existing_app"
+    empty_dir.mkdir()
+    res_empty = runner.invoke(app, ["create", "existing_app", "--no-input", "--dir", str(tmp_path)])
+    assert res_empty.exit_code != 0
+    assert "already exists" in res_empty.output
+
+    # Non-empty existing project directory should also be rejected
+    res_first = runner.invoke(app, ["create", "dup_app", "--no-input", "--dir", str(tmp_path)])
+    assert res_first.exit_code == 0, res_first.output
+    res_dup = runner.invoke(app, ["create", "dup_app", "--no-input", "--dir", str(tmp_path)])
+    assert res_dup.exit_code != 0
+    assert "already exists" in res_dup.output

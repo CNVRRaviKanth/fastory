@@ -129,6 +129,14 @@ def create(
     if auth is not None:
         auth_type = AuthType.JWT if auth else AuthType.NONE
 
+    resolved_target = target_dir.resolve()
+    if project_name and (resolved_target / project_name).exists():
+        console.print(
+            f"[red]✖[/red] A project or directory named '{project_name}' already exists in {resolved_target}. "
+            "Please choose a different name."
+        )
+        raise typer.Exit(code=1)
+
     if no_input:
         if not project_name:
             console.print("[red]Error:[/red] Project name is required when using --no-input.")
@@ -142,12 +150,17 @@ def create(
     else:
         console.print(f"\n[bold cyan]fastory[/bold cyan] [dim]v{__version__}[/dim] — FastAPI Project Generator\n")
         if not project_name:
+            def _validate_project_name(val: str) -> bool | str:
+                cleaned = val.strip()
+                if not cleaned or "/" in cleaned or "\\" in cleaned:
+                    return "Enter a valid folder name without slashes"
+                if (resolved_target / cleaned).exists():
+                    return f"'{cleaned}' already exists in {resolved_target}; choose a different name"
+                return True
+
             project_name = ask_text(
                 "Please enter the project / folder name:",
-                validate=lambda val: (
-                    bool(val.strip()) and "/" not in val and "\\" not in val
-                )
-                or "Enter a valid folder name without slashes",
+                validate=_validate_project_name,
             )
         resolved_arch, custom_dirs, resolved_db, resolved_orm, resolved_auth, resolved_docker = prompt_configuration(
             architecture=arch,

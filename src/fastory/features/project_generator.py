@@ -40,8 +40,8 @@ def create_project(
     project_root = (resolved_target / safe_name).resolve()
     if not project_root.is_relative_to(resolved_target):
         raise ValueError(f"Unsafe project path: {project_root}")
-    if project_root.exists() and any(project_root.iterdir()):
-        raise FileExistsError(f"Target directory already exists and is not empty: {project_root}")
+    if project_root.exists():
+        raise FileExistsError(f"A directory or file with this name already exists: {project_root}")
 
     project_root.mkdir(parents=True, exist_ok=True)
     renderer = TemplateRenderer()
