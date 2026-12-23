@@ -138,6 +138,25 @@ def generate_component(
                     missing_dirs.append(folder)
         selected_layers = existing_layers
 
+    if config.architecture in (Architecture.LAYERED, Architecture.CUSTOM):
+        context["has_models"] = (project_root / "models").is_dir() and (
+            "model" in selected_layers or (project_root / f"models/{entity_snake}.py").is_file()
+        )
+        context["has_schemas"] = (project_root / "schemas").is_dir() and (
+            "schema" in selected_layers or (project_root / f"schemas/{entity_snake}.py").is_file()
+        )
+        context["has_repositories"] = (project_root / "repositories").is_dir() and (
+            "repository" in selected_layers or (project_root / f"repositories/{entity_snake}.py").is_file()
+        )
+        context["has_services"] = (project_root / "services").is_dir() and (
+            "service" in selected_layers or (project_root / f"services/{entity_snake}.py").is_file()
+        )
+    else:
+        context["has_models"] = True
+        context["has_schemas"] = True
+        context["has_repositories"] = True
+        context["has_services"] = True
+
     for layer in selected_layers:
         dest = _target_path(project_root, config.architecture, layer, entity_snake)
         template_name = f"components/{layer}.py.j2"

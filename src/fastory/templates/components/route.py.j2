@@ -15,11 +15,13 @@ from core.database import get_db
 {% endif %}
 
 {% if architecture == "minimal" %}
+{% if has_schemas %}
 from app.schemas_{{ entity_snake }} import (
     {{ entity_pascal }}Create,
     {{ entity_pascal }}Read,
     {{ entity_pascal }}Update,
 )
+{% endif %}
 {% elif architecture == "modular" %}
 from modules.{{ entity_snake }}.schemas import (
     {{ entity_pascal }}Create,
@@ -28,29 +30,41 @@ from modules.{{ entity_snake }}.schemas import (
 )
 from modules.{{ entity_snake }}.service import {{ entity_pascal }}Service
 {% else %}
+{% if has_schemas %}
 from schemas.{{ entity_snake }} import (
     {{ entity_pascal }}Create,
     {{ entity_pascal }}Read,
     {{ entity_pascal }}Update,
 )
+{% endif %}
+{% if has_services %}
 from services.{{ entity_snake }} import {{ entity_pascal }}Service
+{% endif %}
 {% endif %}
 
 router = APIRouter(prefix="/{{ entity_plural }}", tags=["{{ entity_pascal }}"])
 
 {% if crud %}
-{% if architecture == "minimal" %}
+{% if architecture == "minimal" or (architecture in ("layered", "custom") and not (has_services and has_schemas)) %}
 _ITEMS_DB: dict[int, dict] = {}
 _NEXT_ID: int = 1
 
 
+{% if has_schemas %}
 @router.get("", response_model=list[{{ entity_pascal }}Read])
+{% else %}
+@router.get("")
+{% endif %}
 def list_{{ entity_plural }}(skip: int = 0, limit: int = 100) -> list[dict]:
     values = list(_ITEMS_DB.values())
     return values[skip : skip + limit]
 
 
+{% if has_schemas %}
 @router.get("/{item_id}", response_model={{ entity_pascal }}Read)
+{% else %}
+@router.get("/{item_id}")
+{% endif %}
 def get_{{ entity_snake }}(item_id: int) -> dict:
     item = _ITEMS_DB.get(item_id)
     if not item:
@@ -58,6 +72,7 @@ def get_{{ entity_snake }}(item_id: int) -> dict:
     return item
 
 
+{% if has_schemas %}
 @router.post("", response_model={{ entity_pascal }}Read, status_code=status.HTTP_201_CREATED)
 def create_{{ entity_snake }}(payload: {{ entity_pascal }}Create) -> dict:
     global _NEXT_ID
@@ -65,8 +80,18 @@ def create_{{ entity_snake }}(payload: {{ entity_pascal }}Create) -> dict:
     _ITEMS_DB[_NEXT_ID] = item
     _NEXT_ID += 1
     return item
+{% else %}
+@router.post("", status_code=status.HTTP_201_CREATED)
+def create_{{ entity_snake }}(payload: dict) -> dict:
+    global _NEXT_ID
+    item = {"id": _NEXT_ID, **payload}
+    _ITEMS_DB[_NEXT_ID] = item
+    _NEXT_ID += 1
+    return item
+{% endif %}
 
 
+{% if has_schemas %}
 @router.put("/{item_id}", response_model={{ entity_pascal }}Read)
 def update_{{ entity_snake }}(item_id: int, payload: {{ entity_pascal }}Update) -> dict:
     item = _ITEMS_DB.get(item_id)
@@ -74,6 +99,15 @@ def update_{{ entity_snake }}(item_id: int, payload: {{ entity_pascal }}Update) 
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="{{ entity_pascal }} not found")
     item.update(payload.model_dump(exclude_unset=True))
     return item
+{% else %}
+@router.put("/{item_id}")
+def update_{{ entity_snake }}(item_id: int, payload: dict) -> dict:
+    item = _ITEMS_DB.get(item_id)
+    if not item:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="{{ entity_pascal }} not found")
+    item.update(payload)
+    return item
+{% endif %}
 
 
 @router.delete("/{item_id}", status_code=status.HTTP_204_NO_CONTENT)

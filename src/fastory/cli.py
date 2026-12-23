@@ -225,6 +225,11 @@ def generate(
         "--all-dirs/--standard-only",
         help="Generate files across all project directories or only standard entity layers.",
     ),
+    no_input: bool = typer.Option(
+        False,
+        "--no-input",
+        help="Skip interactive prompts and use standard layers if scope is not specified.",
+    ),
 ) -> None:
     """Generate backend components (models, schemas, routes, services, repositories)."""
     project_root, config = _require_project_root()
@@ -235,7 +240,12 @@ def generate(
         resolved_all_dirs = bool(all_dirs) if all_dirs is not None else False
     elif comp_lower in ("model", "resource", "crud"):
         layers = list(ALL_LAYERS)
-        resolved_all_dirs = prompt_generate_scope() if all_dirs is None else all_dirs
+        if all_dirs is not None:
+            resolved_all_dirs = all_dirs
+        elif no_input:
+            resolved_all_dirs = False
+        else:
+            resolved_all_dirs = prompt_generate_scope()
     elif comp_lower in ALL_LAYERS:
         layers = [comp_lower]
         resolved_all_dirs = False
@@ -277,6 +287,12 @@ def generate(
     if skipped and not created:
         console.print(
             f"[red]✖[/red] Component '{name}' already exists. Please choose another name or pass --force to overwrite."
+        )
+        raise typer.Exit(code=1)
+
+    if missing_dirs and not created and not skipped:
+        console.print(
+            "[red]✖[/red] No files were generated because all target directories are missing."
         )
         raise typer.Exit(code=1)
 
@@ -328,7 +344,7 @@ def add_database_cmd(
 ) -> None:
     """Add or update database and ORM configuration."""
     project_root, config = _require_project_root(prompt_if_missing=True)
-    if config.database != DatabaseType.NONE and not force:
+    if config.database != DatabaseType.NONE and config.orm != ORMType.NONE and not force:
         console.print(
             f"[cyan]Database ({config.database.value}/{config.orm.value}) is already included. "
             "Use --force to reconfigure.[/cyan]"

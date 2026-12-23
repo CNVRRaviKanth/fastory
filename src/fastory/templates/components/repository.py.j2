@@ -1,6 +1,32 @@
 """Repository layer for {{ entity_pascal }}."""
 
-{% if orm == "sqlalchemy" %}
+{% if architecture != "modular" and not (has_models and has_schemas) %}
+class {{ entity_pascal }}Repository:
+    """Standalone in-memory repository stub for {{ entity_pascal }}."""
+
+    _items: dict[int, dict] = {}
+    _next_id: int = 1
+
+    def get_all(self, skip: int = 0, limit: int = 100) -> list[dict]:
+        values = list(self._items.values())
+        return values[skip : skip + limit]
+
+    def get_by_id(self, item_id: int) -> dict | None:
+        return self._items.get(item_id)
+
+    def create(self, payload: dict) -> dict:
+        item = {"id": self._next_id, **payload}
+        self._items[self._next_id] = item
+        self.__class__._next_id += 1
+        return item
+
+    def update(self, item: dict, payload: dict) -> dict:
+        item.update(payload)
+        return item
+
+    def delete(self, item: dict) -> None:
+        self._items.pop(item["id"], None)
+{% elif orm == "sqlalchemy" %}
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 

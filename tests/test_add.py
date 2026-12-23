@@ -100,6 +100,38 @@ def test_add_dir_creates_and_restores_directories(tmp_path: Path, monkeypatch) -
     assert not any("models/" in m for m in asked_messages)
 
 
+def test_add_shows_database_when_orm_none_and_updates_custom_dirs_on_auth(tmp_path: Path, monkeypatch) -> None:
+    from fastory.core.config import Architecture, AuthType, DatabaseType, FastoryConfig, ORMType
+    from fastory.features import config_manager
+    from fastory.features.project_generator import create_project
+
+    project, _ = create_project(
+        "custom_orm_none",
+        tmp_path,
+        architecture=Architecture.CUSTOM,
+        database=DatabaseType.SQLITE,
+        orm=ORMType.NONE,
+        auth=AuthType.NONE,
+        docker=False,
+        custom_dirs=["routes"],
+    )
+    monkeypatch.chdir(project)
+
+    offered: list[str] = []
+
+    def fake_select(message, choices, default=None):
+        offered.extend(c.value for c in choices)
+        return "auth"
+
+    monkeypatch.setattr(config_manager, "_ask_select", fake_select)
+    res = runner.invoke(app, ["add"])
+    assert res.exit_code == 0, res.output
+    assert "database" in offered
+
+    cfg = FastoryConfig.load(project)
+    assert {"routes", "core", "schemas"}.issubset(set(cfg.custom_dirs))
+
+
 def test_add_only_shows_missing_integrations(tmp_path: Path, monkeypatch) -> None:
     from fastory.features import config_manager
 

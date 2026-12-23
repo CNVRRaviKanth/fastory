@@ -12,13 +12,32 @@ from sqlmodel import Session
 from modules.{{ entity_snake }}.models import {{ entity_pascal }}
 from modules.{{ entity_snake }}.repository import {{ entity_pascal }}Repository
 from modules.{{ entity_snake }}.schemas import {{ entity_pascal }}Create, {{ entity_pascal }}Update
-{% else %}
+{% elif has_models and has_schemas and has_repositories %}
 from models.{{ entity_snake }} import {{ entity_pascal }}
 from repositories.{{ entity_snake }} import {{ entity_pascal }}Repository
 from schemas.{{ entity_snake }} import {{ entity_pascal }}Create, {{ entity_pascal }}Update
 {% endif %}
 
 
+{% if architecture != "modular" and not (has_models and has_schemas and has_repositories) %}
+class {{ entity_pascal }}Service:
+    """Standalone business logic stub for {{ entity_pascal }}."""
+
+    def list_items(self, skip: int = 0, limit: int = 100) -> list[dict]:
+        return []
+
+    def get_item(self, item_id: int) -> dict | None:
+        return None
+
+    def create_item(self, payload: dict) -> dict:
+        return payload
+
+    def update_item(self, item_id: int, payload: dict) -> dict | None:
+        return None
+
+    def delete_item(self, item_id: int) -> bool:
+        return False
+{% else %}
 class {{ entity_pascal }}Service:
     """Business logic for {{ entity_pascal }}."""
 
@@ -51,3 +70,4 @@ class {{ entity_pascal }}Service:
             return False
         self.repository.delete(item)
         return True
+{% endif %}

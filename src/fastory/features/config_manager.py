@@ -188,7 +188,7 @@ def prompt_generate_scope() -> bool:
 def prompt_add_integration(config: FastoryConfig) -> Optional[str]:
     """Prompt user to pick from integrations not yet included in the project."""
     choices: list[Choice] = []
-    if config.database == DatabaseType.NONE:
+    if config.database == DatabaseType.NONE or config.orm == ORMType.NONE:
         choices.append(Choice("database     — Configure PostgreSQL, MySQL, or SQLite + ORM", value="database"))
     if config.auth == AuthType.NONE:
         choices.append(Choice("auth         — Add JWT authentication & /auth routes", value="auth"))
@@ -540,6 +540,11 @@ def apply_auth(
             ("ACCESS_TOKEN_EXPIRE_MINUTES", "ACCESS_TOKEN_EXPIRE_MINUTES: int = 30"),
         ],
     )
+
+    if config.architecture == Architecture.CUSTOM:
+        for auth_dir in ("core", "schemas", "routes"):
+            if auth_dir not in config.custom_dirs:
+                config.custom_dirs.append(auth_dir)
 
     config.auth = auth
     config.save(project_root)

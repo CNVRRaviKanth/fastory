@@ -179,3 +179,35 @@ def test_generate_rejects_duplicate_without_force(tmp_path: Path, monkeypatch) -
 
     forced = runner.invoke(app, ["generate", "model", "Product", "--standard-only", "--force"])
     assert forced.exit_code == 0, forced.output
+
+
+def test_generate_no_broken_imports_when_layers_omitted_and_no_input(tmp_path: Path, monkeypatch) -> None:
+    import shutil
+    from fastory.core.config import Architecture, AuthType, DatabaseType, ORMType
+    from fastory.features.project_generator import create_project
+
+    custom_root, _ = create_project(
+        "no_svc_app",
+        tmp_path,
+        architecture=Architecture.CUSTOM,
+        database=DatabaseType.NONE,
+        orm=ORMType.NONE,
+        auth=AuthType.NONE,
+        docker=False,
+        custom_dirs=["models", "routes"],
+    )
+    monkeypatch.chdir(custom_root)
+
+    # --no-input skips interactive prompt and defaults to standard layers
+    res = runner.invoke(app, ["generate", "model", "Widget", "--no-input"])
+    assert res.exit_code == 0, res.output
+    route_text = (custom_root / "routes/widget.py").read_text(encoding="utf-8")
+    ast.parse(route_text)
+    assert "from services." not in route_text
+    assert "from schemas." not in route_text
+
+    # When all target directories are missing, generate exits non-zero
+    shutil.rmtree(custom_root / "models")
+    shutil.rmtree(custom_root / "routes")
+    res_empty = runner.invoke(app, ["generate", "model", "Ghost", "--no-input"])
+    assert res_empty.exit_code != 0
