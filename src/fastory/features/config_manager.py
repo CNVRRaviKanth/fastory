@@ -26,17 +26,17 @@ from fastory.core.utils import (
 
 _console = Console()
 
-# npm / create-vite style prompt theme (no green highlight)
+# Fastory interactive prompt theme
 PROMPT_STYLE = Style(
     [
-        ("qmark", "fg:#06b6d4 bold"),
-        ("question", "bold"),
-        ("answer", "fg:#06b6d4 bold"),
-        ("pointer", "fg:#06b6d4 bold"),
-        ("highlighted", "fg:#06b6d4 bold"),
-        ("selected", "bold"),
-        ("instruction", "fg:#6b7280"),
-        ("text", ""),
+        ("qmark", "fg:#A78BFA bold"),
+        ("question", "fg:#F9FAFB bold"),
+        ("answer", "fg:#C4B5FD bold"),
+        ("pointer", "bg:#2E264D fg:#A78BFA bold"),
+        ("highlighted", "bg:#2E264D fg:#C4B5FD bold"),
+        ("selected", "fg:#C4B5FD"),
+        ("instruction", "fg:#A1A1AA"),
+        ("text", "fg:#F9FAFB"),
     ]
 )
 
@@ -106,12 +106,12 @@ def prompt_missing_directories(project_root: Path, config: FastoryConfig) -> lis
 
     selected: list[str] = []
     if missing_standard:
-        _console.print("\n[bold cyan]Missing Standard Directories[/bold cyan]")
+        _console.print("\n[bold #A78BFA]Missing Standard Directories[/bold #A78BFA]")
         for dir_name, desc in missing_standard:
             if _ask_confirm(f"Create missing {dir_name}/ ({desc})?", default=False):
                 selected.append(dir_name)
     else:
-        _console.print("\n[dim]All standard directories already exist.[/dim]")
+        _console.print("\n[#A1A1AA]All standard directories already exist.[/#A1A1AA]")
 
     add_more = _ask_confirm("Do you want to create custom directories with your own names?", default=not bool(missing_standard))
     if add_more:
@@ -207,8 +207,8 @@ def prompt_add_integration(config: FastoryConfig) -> Optional[str]:
 
 def prompt_custom_directories() -> list[str]:
     """Prompt user to pick standard directories (Yes/No) and add custom named directories."""
-    _console.print("\n[bold cyan]Custom Directory Structure[/bold cyan]")
-    _console.print("[dim]Choose which standard directories to include, then add any custom ones.[/dim]\n")
+    _console.print("\n[bold #A78BFA]Custom Directory Structure[/bold #A78BFA]")
+    _console.print("[#A1A1AA]Choose which standard directories to include, then add any custom ones.[/#A1A1AA]\n")
 
     selected: list[str] = []
     for dir_name, desc in STANDARD_CUSTOM_DIRS:

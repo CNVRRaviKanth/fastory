@@ -49,7 +49,7 @@ console = Console()
 
 def _version_callback(value: bool) -> None:
     if value:
-        console.print(f"fastory v{__version__}")
+        console.print(f"[bold #C4B5FD]FASTORY[/bold #C4B5FD] [#A1A1AA]v{__version__}[/#A1A1AA]")
         raise typer.Exit()
 
 
@@ -77,8 +77,8 @@ def _require_project_root(*, prompt_if_missing: bool = False) -> tuple[Path, Fas
         root = find_project_root(Path(folder))
     if root is None:
         console.print(
-            "[red]Error:[/red] Not inside a Fastory project (no .fastory.json found). "
-            "Run this command from a project created with `fastory create`."
+            "[#FB7185]Error:[/#FB7185] Not inside a Fastory project (no .fastory.json found). "
+            "Run this command from a project created with [#818CF8]fastory create[/#818CF8]."
         )
         raise typer.Exit(code=1)
     return root, FastoryConfig.load(root)
@@ -133,14 +133,14 @@ def create(
     resolved_target = target_dir.resolve()
     if project_name and (resolved_target / project_name).exists():
         console.print(
-            f"[red]✖[/red] A project or directory named '{project_name}' already exists in {resolved_target}. "
-            "Please choose a different name."
+            f"[#FB7185]✖[/#FB7185] A project or directory named '[#C4B5FD]{project_name}[/#C4B5FD]' already exists in "
+            f"[#38BDF8]{resolved_target}[/#38BDF8]. Please choose a different name."
         )
         raise typer.Exit(code=1)
 
     if no_input:
         if not project_name:
-            console.print("[red]Error:[/red] Project name is required when using --no-input.")
+            console.print("[#FB7185]Error:[/#FB7185] Project name is required when using [#818CF8]--no-input[/#818CF8].")
             raise typer.Exit(code=1)
         resolved_arch = arch or Architecture.LAYERED
         custom_dirs: list[str] = []
@@ -149,7 +149,9 @@ def create(
         resolved_auth = auth_type or AuthType.NONE
         resolved_docker = bool(docker) if docker is not None else False
     else:
-        console.print(f"\n[bold cyan]fastory[/bold cyan] [dim]v{__version__}[/dim] — FastAPI Project Generator\n")
+        console.print(
+            f"\n[bold #C4B5FD]FASTORY[/bold #C4B5FD] [#A1A1AA]v{__version__} — FastAPI Project Generator[/#A1A1AA]\n"
+        )
         if not project_name:
             def _validate_project_name(val: str) -> bool | str:
                 cleaned = val.strip()
@@ -183,17 +185,17 @@ def create(
             custom_dirs=custom_dirs,
         )
     except (FileExistsError, ValueError) as exc:
-        console.print(f"[red]✖[/red] {exc}")
+        console.print(f"[#FB7185]✖[/#FB7185] {exc}")
         raise typer.Exit(code=1)
 
     run_cmd = "uvicorn app.main:app --reload" if resolved_arch == Architecture.MINIMAL else "uvicorn main:app --reload"
     console.print(
-        f"\n[green]✔[/green] Scaffolding project in [cyan]{project_root}[/cyan] "
-        f"([bold]{resolved_arch.value}[/bold], {len(created_files)} files)\n"
-        f"\n[bold]Done.[/bold] Now run:\n\n"
-        f"  [cyan]cd {project_name}[/cyan]\n"
-        f"  [cyan]pip install -r requirements.txt[/cyan]\n"
-        f"  [cyan]{run_cmd}[/cyan]\n"
+        f"\n[#4ADE80]✔[/#4ADE80] Scaffolding project in [#38BDF8]{project_root}[/#38BDF8] "
+        f"([#C4B5FD]{resolved_arch.value}[/#C4B5FD], [#A1A1AA]{len(created_files)} files[/#A1A1AA])\n"
+        f"\n[bold #A78BFA]Done.[/] [#A1A1AA]Now run:[/#A1A1AA]\n\n"
+        f"  [#818CF8]cd {project_name}[/#818CF8]\n"
+        f"  [#818CF8]pip install -r requirements.txt[/#818CF8]\n"
+        f"  [#818CF8]{run_cmd}[/#818CF8]\n"
     )
 
 
@@ -251,7 +253,7 @@ def generate(
         resolved_all_dirs = False
     else:
         console.print(
-            f"[red]Error:[/red] Unknown component type '{component_type}'. "
+            f"[#FB7185]Error:[/#FB7185] Unknown component type '{component_type}'. "
             "Use one of: model, resource, schema, route, service, repository."
         )
         raise typer.Exit(code=1)
@@ -267,32 +269,33 @@ def generate(
             all_dirs=resolved_all_dirs,
         )
     except ValueError as exc:
-        console.print(f"[red]Error:[/red] {exc}")
+        console.print(f"[#FB7185]Error:[/#FB7185] {exc}")
         raise typer.Exit(code=1)
 
     if missing_dirs:
         dirs_display = ", ".join(f"{d}/" for d in missing_dirs)
         restore_cmd = " ".join(missing_dirs)
-        console.print(f"  [yellow]warning[/yellow] Missing directory(s) skipped: {dirs_display}")
-        console.print(f"  [dim]Run `fastory add dir {restore_cmd}` to restore them.[/dim]")
+        console.print(f"  [#FBBF24]warning[/#FBBF24] Missing directory(s) skipped: [#38BDF8]{dirs_display}[/#38BDF8]")
+        console.print(f"  [#A1A1AA]Run [#818CF8]fastory add dir {restore_cmd}[/#818CF8] to restore them.[/#A1A1AA]")
 
     for path in created:
-        console.print(f"  [green]created[/green] {path.relative_to(project_root)}")
+        console.print(f"  [#4ADE80]created[/#4ADE80] [#C4B5FD]{path.relative_to(project_root)}[/#C4B5FD]")
     for path in skipped:
         console.print(
-            f"  [yellow]exists[/yellow]  {path.relative_to(project_root)} "
-            "(a file with this name already exists; choose another name or use --force)"
+            f"  [#FBBF24]exists[/#FBBF24]  [#38BDF8]{path.relative_to(project_root)}[/#38BDF8] "
+            "[#A1A1AA](a file with this name already exists; choose another name or use --force)[/#A1A1AA]"
         )
 
     if skipped and not created:
         console.print(
-            f"[red]✖[/red] Component '{name}' already exists. Please choose another name or pass --force to overwrite."
+            f"[#FB7185]✖[/#FB7185] Component '[#C4B5FD]{name}[/#C4B5FD]' already exists. "
+            "Please choose another name or pass [#818CF8]--force[/#818CF8] to overwrite."
         )
         raise typer.Exit(code=1)
 
     if missing_dirs and not created and not skipped:
         console.print(
-            "[red]✖[/red] No files were generated because all target directories are missing."
+            "[#FB7185]✖[/#FB7185] No files were generated because all target directories are missing."
         )
         raise typer.Exit(code=1)
 
@@ -306,7 +309,7 @@ def add_main(ctx: typer.Context) -> None:
     project_root, config = _require_project_root(prompt_if_missing=True)
     choice = prompt_add_integration(config)
     if choice is None:
-        console.print("[cyan]All integrations (database, auth, docker) are already included in this project.[/cyan]")
+        console.print("[#38BDF8]All integrations (database, auth, docker) are already included in this project.[/#38BDF8]")
         return
 
     renderer = TemplateRenderer()
@@ -314,26 +317,26 @@ def add_main(ctx: typer.Context) -> None:
         db, orm = prompt_database_and_orm()
         created = apply_database(project_root, config, renderer, db, orm)
         for path in created:
-            console.print(f"  [cyan]created[/cyan] {path.relative_to(project_root)}")
-        console.print(f"[cyan]Configured database:[/cyan] {db.value} ({orm.value})")
+            console.print(f"  [#4ADE80]created[/#4ADE80] [#C4B5FD]{path.relative_to(project_root)}[/#C4B5FD]")
+        console.print(f"[#4ADE80]✔ Configured database:[/#4ADE80] [#C4B5FD]{db.value}[/#C4B5FD] ([#A1A1AA]{orm.value}[/#A1A1AA])")
     elif choice == "auth":
         created = apply_auth(project_root, config, renderer, AuthType.JWT)
         for path in created:
-            console.print(f"  [cyan]created[/cyan] {path.relative_to(project_root)}")
-        console.print("[cyan]Configured JWT authentication.[/cyan]")
+            console.print(f"  [#4ADE80]created[/#4ADE80] [#C4B5FD]{path.relative_to(project_root)}[/#C4B5FD]")
+        console.print("[#4ADE80]✔ Configured JWT authentication.[/#4ADE80]")
     elif choice == "docker":
         created = apply_docker(project_root, config, renderer)
         for path in created:
-            console.print(f"  [cyan]created[/cyan] {path.relative_to(project_root)}")
-        console.print("[cyan]Configured Docker files.[/cyan]")
+            console.print(f"  [#4ADE80]created[/#4ADE80] [#C4B5FD]{path.relative_to(project_root)}[/#C4B5FD]")
+        console.print("[#4ADE80]✔ Configured Docker files.[/#4ADE80]")
     elif choice == "dir":
         dirs = prompt_missing_directories(project_root, config)
         created = apply_directories(project_root, config, renderer, dirs)
         if not created:
-            console.print("[dim]No new directories were created.[/dim]")
+            console.print("[#A1A1AA]No new directories were created.[/#A1A1AA]")
         else:
             for path in created:
-                console.print(f"  [cyan]created[/cyan] {path.relative_to(project_root)}")
+                console.print(f"  [#4ADE80]created[/#4ADE80] [#C4B5FD]{path.relative_to(project_root)}[/#C4B5FD]")
 
 
 @add_app.command("database")
@@ -346,8 +349,8 @@ def add_database_cmd(
     project_root, config = _require_project_root(prompt_if_missing=True)
     if config.database != DatabaseType.NONE and config.orm != ORMType.NONE and not force:
         console.print(
-            f"[cyan]Database ({config.database.value}/{config.orm.value}) is already included. "
-            "Use --force to reconfigure.[/cyan]"
+            f"[#38BDF8]Database ({config.database.value}/{config.orm.value}) is already included. "
+            "Use [#818CF8]--force[/#818CF8] to reconfigure.[/#38BDF8]"
         )
         return
 
@@ -356,8 +359,8 @@ def add_database_cmd(
     renderer = TemplateRenderer()
     created = apply_database(project_root, config, renderer, db, orm, overwrite=force)
     for path in created:
-        console.print(f"  [cyan]created[/cyan] {path.relative_to(project_root)}")
-    console.print(f"[cyan]Configured database:[/cyan] {db.value} ({orm.value})")
+        console.print(f"  [#4ADE80]created[/#4ADE80] [#C4B5FD]{path.relative_to(project_root)}[/#C4B5FD]")
+    console.print(f"[#4ADE80]✔ Configured database:[/#4ADE80] [#C4B5FD]{db.value}[/#C4B5FD] ([#A1A1AA]{orm.value}[/#A1A1AA])")
 
 
 @add_app.command("auth")
@@ -367,13 +370,13 @@ def add_auth_cmd(
     """Add JWT authentication utilities, schemas, and routes."""
     project_root, config = _require_project_root(prompt_if_missing=True)
     if config.auth != AuthType.NONE and not force:
-        console.print("[cyan]JWT authentication is already included. Use --force to overwrite.[/cyan]")
+        console.print("[#38BDF8]JWT authentication is already included. Use [#818CF8]--force[/#818CF8] to overwrite.[/#38BDF8]")
         return
     renderer = TemplateRenderer()
     created = apply_auth(project_root, config, renderer, AuthType.JWT, overwrite=force)
     for path in created:
-        console.print(f"  [cyan]created[/cyan] {path.relative_to(project_root)}")
-    console.print("[cyan]Configured JWT authentication.[/cyan]")
+        console.print(f"  [#4ADE80]created[/#4ADE80] [#C4B5FD]{path.relative_to(project_root)}[/#C4B5FD]")
+    console.print("[#4ADE80]✔ Configured JWT authentication.[/#4ADE80]")
 
 
 @add_app.command("docker")
@@ -383,13 +386,13 @@ def add_docker_cmd(
     """Add Dockerfile, docker-compose.yml, and .dockerignore."""
     project_root, config = _require_project_root(prompt_if_missing=True)
     if config.docker and not force:
-        console.print("[cyan]Docker configuration is already included. Use --force to overwrite.[/cyan]")
+        console.print("[#38BDF8]Docker configuration is already included. Use [#818CF8]--force[/#818CF8] to overwrite.[/#38BDF8]")
         return
     renderer = TemplateRenderer()
     created = apply_docker(project_root, config, renderer, overwrite=force)
     for path in created:
-        console.print(f"  [cyan]created[/cyan] {path.relative_to(project_root)}")
-    console.print("[cyan]Configured Docker files.[/cyan]")
+        console.print(f"  [#4ADE80]created[/#4ADE80] [#C4B5FD]{path.relative_to(project_root)}[/#C4B5FD]")
+    console.print("[#4ADE80]✔ Configured Docker files.[/#4ADE80]")
 
 
 @add_app.command("dir")
@@ -403,20 +406,20 @@ def add_dir_cmd(
     project_root, config = _require_project_root(prompt_if_missing=True)
     dirs = list(names) if names else prompt_missing_directories(project_root, config)
     if not dirs:
-        console.print("[dim]No new directories were created.[/dim]")
+        console.print("[#A1A1AA]No new directories were created.[/#A1A1AA]")
         return
 
     renderer = TemplateRenderer()
     try:
         created = apply_directories(project_root, config, renderer, dirs)
     except ValueError as exc:
-        console.print(f"[red]Error:[/red] {exc}")
+        console.print(f"[#FB7185]Error:[/#FB7185] {exc}")
         raise typer.Exit(code=1)
     if not created:
-        console.print("[dim]All specified directories already exist.[/dim]")
+        console.print("[#A1A1AA]All specified directories already exist.[/#A1A1AA]")
         return
     for path in created:
-        console.print(f"  [cyan]created[/cyan] {path.relative_to(project_root)}")
+        console.print(f"  [#4ADE80]created[/#4ADE80] [#C4B5FD]{path.relative_to(project_root)}[/#C4B5FD]")
 
 
 @app.command()
@@ -432,16 +435,16 @@ def check(
     """Inspect an existing FastAPI project for structure, dependencies, and config issues."""
     report = validate_project(path, architecture=arch)
 
-    table = Table(title=f"Fastory Project Check ({report.architecture.value})")
+    table = Table(title=f"[bold #A78BFA]FASTORY Project Check[/bold #A78BFA] [#A1A1AA]({report.architecture.value})[/#A1A1AA]")
     table.add_column("Status", style="bold", width=8)
-    table.add_column("Category", width=14)
-    table.add_column("Message")
-    table.add_column("Suggestion")
+    table.add_column("Category", style="#818CF8", width=14)
+    table.add_column("Message", style="#F9FAFB")
+    table.add_column("Suggestion", style="#A1A1AA")
 
     status_styles = {
-        "PASS": "[green]PASS[/green]",
-        "WARN": "[yellow]WARN[/yellow]",
-        "ERROR": "[red]ERROR[/red]",
+        "PASS": "[#4ADE80]PASS[/#4ADE80]",
+        "WARN": "[#FBBF24]WARN[/#FBBF24]",
+        "ERROR": "[#FB7185]ERROR[/#FB7185]",
     }
 
     for item in report.results:
@@ -454,9 +457,9 @@ def check(
 
     console.print(table)
     console.print(
-        f"Summary: [green]{report.passed_count} passed[/green], "
-        f"[yellow]{report.warning_count} warning(s)[/yellow], "
-        f"[red]{report.error_count} error(s)[/red]"
+        f"[#A1A1AA]Summary:[/#A1A1AA] [#4ADE80]{report.passed_count} passed[/#4ADE80], "
+        f"[#FBBF24]{report.warning_count} warning(s)[/#FBBF24], "
+        f"[#FB7185]{report.error_count} error(s)[/#FB7185]"
     )
 
     if report.error_count > 0:
