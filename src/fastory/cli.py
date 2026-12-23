@@ -30,6 +30,7 @@ from fastory.features.config_manager import (
     prompt_add_integration,
     prompt_configuration,
     prompt_database_and_orm,
+    prompt_generate_scope,
     prompt_missing_directories,
 )
 from fastory.features.project_generator import create_project
@@ -219,6 +220,11 @@ def generate(
         "-f",
         help="Overwrite existing files if they already exist.",
     ),
+    all_dirs: Optional[bool] = typer.Option(
+        None,
+        "--all-dirs/--standard-only",
+        help="Generate files across all project directories or only standard entity layers.",
+    ),
 ) -> None:
     """Generate backend components (models, schemas, routes, services, repositories)."""
     project_root, config = _require_project_root()
@@ -226,10 +232,13 @@ def generate(
     comp_lower = component_type.strip().lower()
     if only:
         layers = [item.strip().lower() for item in only.split(",") if item.strip()]
+        resolved_all_dirs = bool(all_dirs) if all_dirs is not None else False
     elif comp_lower in ("model", "resource", "crud"):
         layers = list(ALL_LAYERS)
+        resolved_all_dirs = prompt_generate_scope() if all_dirs is None else all_dirs
     elif comp_lower in ALL_LAYERS:
         layers = [comp_lower]
+        resolved_all_dirs = False
     else:
         console.print(
             f"[red]Error:[/red] Unknown component type '{component_type}'. "
@@ -245,6 +254,7 @@ def generate(
             layers=layers,
             crud=crud,
             force=force,
+            all_dirs=resolved_all_dirs,
         )
     except ValueError as exc:
         console.print(f"[red]Error:[/red] {exc}")

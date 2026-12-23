@@ -11,6 +11,22 @@ from fastory.core.utils import pluralize, to_pascal_case, validate_python_identi
 from fastory.features.config_manager import register_router
 
 ALL_LAYERS = ("model", "schema", "repository", "service", "route")
+STANDARD_DIR_TO_LAYER = {
+    "models": "model",
+    "schemas": "schema",
+    "repositories": "repository",
+    "services": "service",
+    "routes": "route",
+}
+SKIP_EXTRA_DIRS = {
+    "core",
+    "tests",
+    "app",
+    "modules",
+    "__pycache__",
+    "dist",
+    "build",
+}
 
 
 def _target_path(
@@ -58,6 +74,7 @@ def generate_component(
     layers: Iterable[str] = ALL_LAYERS,
     crud: bool = True,
     force: bool = False,
+    all_dirs: bool = False,
 ) -> tuple[list[Path], list[Path]]:
     """Generate component files for `entity_name`.
 
@@ -75,6 +92,14 @@ def generate_component(
     # In minimal architecture, routes talk directly to schemas unless user explicitly asks for service/repo
     if config.architecture == Architecture.MINIMAL and list(selected_layers) == list(ALL_LAYERS):
         selected_layers = ["model", "schema", "route"]
+
+    if all_dirs and config.architecture == Architecture.CUSTOM and config.custom_dirs:
+        allowed_standard = {
+            STANDARD_DIR_TO_LAYER[d]
+            for d in config.custom_dirs
+            if d in STANDARD_DIR_TO_LAYER
+        }
+        selected_layers = [layer for layer in selected_layers if layer in allowed_standard]
 
     renderer = TemplateRenderer()
     context = {
@@ -110,6 +135,35 @@ def generate_component(
         else:
             import_stmt = f"from routes.{entity_snake} import router as {entity_snake}_router"
         register_router(project_root, config.architecture, import_stmt, f"{entity_snake}_router")
+
+    if all_dirs:
+        if config.architecture == Architecture.CUSTOM and config.custom_dirs:
+            extra_dirs = [
+                d
+                for d in config.custom_dirs
+                if d not in STANDARD_DIR_TO_LAYER and d not in SKIP_EXTRA_DIRS and not d.startswith(".")
+            ]
+        else:
+            extra_dirs = sorted(
+                p.name
+                for p in project_root.iterdir()
+                if p.is_dir()
+                and not p.name.startswith(".")
+                and p.name not in STANDARD_DIR_TO_LAYER
+                and p.name not in SKIP_EXTRA_DIRS
+            )
+
+        for extra_dir in extra_dirs:
+            dest = project_root / extra_dir / f"{entity_snake}.py"
+            extra_ctx = {
+                **context,
+                "dir_name": extra_dir,
+                "dir_pascal": to_pascal_case(extra_dir),
+            }
+            if renderer.render_to_file("components/custom_layer.py.j2", dest, extra_ctx, overwrite=force):
+                created.append(dest)
+            else:
+                skipped.append(dest)
 
     if entity_pascal not in config.components:
         config.components.append(entity_pascal)

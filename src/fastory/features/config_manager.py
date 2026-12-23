@@ -165,6 +165,26 @@ def apply_directories(
     return created
 
 
+def prompt_generate_scope() -> bool:
+    """Ask whether to generate only standard layers or files across all project directories."""
+    return bool(
+        _ask_select(
+            "Select generation scope:",
+            choices=[
+                Choice(
+                    "Standard layers (default) — Generates files only for models, schemas, repositories, services, and routes",
+                    value=False,
+                ),
+                Choice(
+                    "All project directories   — Generates standard layers plus <name>.py in all other project directories",
+                    value=True,
+                ),
+            ],
+            default=False,
+        )
+    )
+
+
 def prompt_add_integration(config: FastoryConfig) -> Optional[str]:
     """Prompt user to pick from integrations not yet included in the project."""
     choices: list[Choice] = []
