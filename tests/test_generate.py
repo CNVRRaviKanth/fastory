@@ -123,3 +123,59 @@ def test_generate_all_dirs_layered_and_custom(tmp_path: Path, monkeypatch) -> No
     assert (custom_root / "events/invoice.py").is_file()
     assert (custom_root / "workers/invoice.py").is_file()
     assert not (custom_root / "services").exists()
+
+
+def test_generate_warns_on_missing_dirs_and_generates_remaining(tmp_path: Path, monkeypatch) -> None:
+    import shutil
+
+    res = runner.invoke(
+        app,
+        ["create", "partial_gen", "--arch", "layered", "--no-input", "--dir", str(tmp_path)],
+    )
+    assert res.exit_code == 0, res.output
+    project = tmp_path / "partial_gen"
+    monkeypatch.chdir(project)
+
+    # Delete services/ and utils/
+    shutil.rmtree(project / "services")
+    shutil.rmtree(project / "utils")
+
+    # 1. Standard-only warns about services/ and generates remaining standard layers
+    gen_std = runner.invoke(app, ["generate", "model", "Item", "--standard-only"])
+    assert gen_std.exit_code == 0, gen_std.output
+    assert "Missing directory(s) skipped: services/" in gen_std.output
+    assert "fastory add dir services" in gen_std.output
+    assert not (project / "services").exists()
+    assert (project / "models/item.py").is_file()
+    assert (project / "routes/item.py").is_file()
+
+    # 2. All-dirs warns about both services/ and utils/ and generates remaining dirs
+    gen_all = runner.invoke(app, ["generate", "model", "Order", "--all-dirs"])
+    assert gen_all.exit_code == 0, gen_all.output
+    assert "services/" in gen_all.output
+    assert "utils/" in gen_all.output
+    assert not (project / "services").exists()
+    assert not (project / "utils").exists()
+    assert (project / "middleware/order.py").is_file()
+    assert (project / "models/order.py").is_file()
+
+
+def test_generate_rejects_duplicate_without_force(tmp_path: Path, monkeypatch) -> None:
+    res = runner.invoke(
+        app,
+        ["create", "dup_gen", "--arch", "layered", "--no-input", "--dir", str(tmp_path)],
+    )
+    assert res.exit_code == 0, res.output
+    project = tmp_path / "dup_gen"
+    monkeypatch.chdir(project)
+
+    first = runner.invoke(app, ["generate", "model", "Product", "--standard-only"])
+    assert first.exit_code == 0, first.output
+
+    dup = runner.invoke(app, ["generate", "model", "Product", "--standard-only"])
+    assert dup.exit_code != 0
+    assert "already exists" in dup.output
+    assert "choose another name" in dup.output
+
+    forced = runner.invoke(app, ["generate", "model", "Product", "--standard-only", "--force"])
+    assert forced.exit_code == 0, forced.output

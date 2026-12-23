@@ -18,6 +18,7 @@ STANDARD_DIR_TO_LAYER = {
     "services": "service",
     "routes": "route",
 }
+LAYER_TO_DIR = {layer: folder for folder, layer in STANDARD_DIR_TO_LAYER.items()}
 SKIP_EXTRA_DIRS = {
     "core",
     "tests",
@@ -75,10 +76,10 @@ def generate_component(
     crud: bool = True,
     force: bool = False,
     all_dirs: bool = False,
-) -> tuple[list[Path], list[Path]]:
+) -> tuple[list[Path], list[Path], list[str]]:
     """Generate component files for `entity_name`.
 
-    Returns `(created_files, skipped_files)`.
+    Returns `(created_files, skipped_files, missing_dirs)`.
     """
     entity_snake = validate_python_identifier(entity_name)
     entity_pascal = to_pascal_case(entity_snake)
@@ -113,11 +114,29 @@ def generate_component(
 
     created: list[Path] = []
     skipped: list[Path] = []
+    missing_dirs: list[str] = []
 
-    if config.architecture == Architecture.MODULAR:
-        init_path = project_root / f"modules/{entity_snake}/__init__.py"
-        if renderer.render_to_file("base/init.py.j2", init_path, {"package_doc": f"{entity_pascal} module."}):
-            created.append(init_path)
+    if config.architecture == Architecture.MINIMAL and not (project_root / "app").is_dir():
+        missing_dirs.append("app")
+        selected_layers = []
+    elif config.architecture == Architecture.MODULAR:
+        if not (project_root / "modules").is_dir():
+            missing_dirs.append("modules")
+            selected_layers = []
+        else:
+            init_path = project_root / f"modules/{entity_snake}/__init__.py"
+            if renderer.render_to_file("base/init.py.j2", init_path, {"package_doc": f"{entity_pascal} module."}):
+                created.append(init_path)
+    elif config.architecture in (Architecture.LAYERED, Architecture.CUSTOM):
+        existing_layers: list[str] = []
+        for layer in selected_layers:
+            folder = LAYER_TO_DIR[layer]
+            if (project_root / folder).is_dir():
+                existing_layers.append(layer)
+            else:
+                if folder not in missing_dirs:
+                    missing_dirs.append(folder)
+        selected_layers = existing_layers
 
     for layer in selected_layers:
         dest = _target_path(project_root, config.architecture, layer, entity_snake)
@@ -138,22 +157,29 @@ def generate_component(
 
     if all_dirs:
         if config.architecture == Architecture.CUSTOM and config.custom_dirs:
-            extra_dirs = [
+            candidate_extras = [
                 d
                 for d in config.custom_dirs
                 if d not in STANDARD_DIR_TO_LAYER and d not in SKIP_EXTRA_DIRS and not d.startswith(".")
             ]
         else:
-            extra_dirs = sorted(
+            existing_extras = {
                 p.name
                 for p in project_root.iterdir()
                 if p.is_dir()
                 and not p.name.startswith(".")
                 and p.name not in STANDARD_DIR_TO_LAYER
                 and p.name not in SKIP_EXTRA_DIRS
-            )
+            }
+            if config.architecture == Architecture.LAYERED:
+                existing_extras.update({"middleware", "utils"})
+            candidate_extras = sorted(existing_extras)
 
-        for extra_dir in extra_dirs:
+        for extra_dir in candidate_extras:
+            if not (project_root / extra_dir).is_dir():
+                if extra_dir not in missing_dirs:
+                    missing_dirs.append(extra_dir)
+                continue
             dest = project_root / extra_dir / f"{entity_snake}.py"
             extra_ctx = {
                 **context,
@@ -165,8 +191,8 @@ def generate_component(
             else:
                 skipped.append(dest)
 
-    if entity_pascal not in config.components:
+    if created and entity_pascal not in config.components:
         config.components.append(entity_pascal)
         config.save(project_root)
 
-    return created, skipped
+    return created, skipped, missing_dirs

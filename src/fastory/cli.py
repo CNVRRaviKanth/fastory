@@ -247,7 +247,7 @@ def generate(
         raise typer.Exit(code=1)
 
     try:
-        created, skipped = generate_component(
+        created, skipped, missing_dirs = generate_component(
             project_root=project_root,
             config=config,
             entity_name=name,
@@ -260,10 +260,25 @@ def generate(
         console.print(f"[red]Error:[/red] {exc}")
         raise typer.Exit(code=1)
 
+    if missing_dirs:
+        dirs_display = ", ".join(f"{d}/" for d in missing_dirs)
+        restore_cmd = " ".join(missing_dirs)
+        console.print(f"  [yellow]warning[/yellow] Missing directory(s) skipped: {dirs_display}")
+        console.print(f"  [dim]Run `fastory add dir {restore_cmd}` to restore them.[/dim]")
+
     for path in created:
         console.print(f"  [green]created[/green] {path.relative_to(project_root)}")
     for path in skipped:
-        console.print(f"  [yellow]skipped[/yellow] {path.relative_to(project_root)} (already exists; use --force)")
+        console.print(
+            f"  [yellow]exists[/yellow]  {path.relative_to(project_root)} "
+            "(a file with this name already exists; choose another name or use --force)"
+        )
+
+    if skipped and not created:
+        console.print(
+            f"[red]✖[/red] Component '{name}' already exists. Please choose another name or pass --force to overwrite."
+        )
+        raise typer.Exit(code=1)
 
 
 @add_app.callback(invoke_without_command=True)
