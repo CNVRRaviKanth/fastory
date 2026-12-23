@@ -1,5 +1,7 @@
 # Fastory
 
+**Version:** 0.2.2 | **Python:** >=3.10 | **License:** MIT
+
 **A Python-based CLI developer toolkit designed to simplify, standardize, and accelerate FastAPI backend development.**
 
 Fastory eliminates repetitive project setup, reduces manual boilerplate coding, and helps teams maintain clean, consistent FastAPI architectures from initial scaffolding through ongoing feature development and project validation.
