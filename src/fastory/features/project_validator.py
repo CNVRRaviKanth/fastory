@@ -67,7 +67,7 @@ def _expected_dirs(architecture: Architecture) -> tuple[list[str], list[str]]:
         return ["app"], ["tests"]
     if architecture == Architecture.MODULAR:
         return ["core", "modules"], ["tests"]
-    return ["models", "schemas", "routes"], ["services", "repositories", "core", "tests"]
+    return ["models", "schemas", "routes"], ["services", "repositories", "core", "middleware", "utils", "tests"]
 
 
 def _parse_env_keys(env_path: Path) -> set[str]:
