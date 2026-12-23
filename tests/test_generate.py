@@ -211,3 +211,30 @@ def test_generate_no_broken_imports_when_layers_omitted_and_no_input(tmp_path: P
     shutil.rmtree(custom_root / "routes")
     res_empty = runner.invoke(app, ["generate", "model", "Ghost", "--no-input"])
     assert res_empty.exit_code != 0
+
+
+def test_generate_single_route_modular_and_minimal_no_broken_imports(tmp_path: Path, monkeypatch) -> None:
+    # Modular single route without schema/service
+    res_mod = runner.invoke(app, ["create", "mod_single", "--arch", "modular", "--no-input", "--dir", str(tmp_path)])
+    assert res_mod.exit_code == 0, res_mod.output
+    mod_root = tmp_path / "mod_single"
+    monkeypatch.chdir(mod_root)
+
+    gen_mod = runner.invoke(app, ["generate", "route", "Tag"])
+    assert gen_mod.exit_code == 0, gen_mod.output
+    mod_route = (mod_root / "modules/tag/router.py").read_text(encoding="utf-8")
+    ast.parse(mod_route)
+    assert "modules.tag.service" not in mod_route
+    assert "modules.tag.schemas" not in mod_route
+
+    # Minimal single route without schema
+    res_min = runner.invoke(app, ["create", "min_single", "--arch", "minimal", "--no-input", "--dir", str(tmp_path)])
+    assert res_min.exit_code == 0, res_min.output
+    min_root = tmp_path / "min_single"
+    monkeypatch.chdir(min_root)
+
+    gen_min = runner.invoke(app, ["generate", "route", "Tag"])
+    assert gen_min.exit_code == 0, gen_min.output
+    min_route = (min_root / "app/routes_tag.py").read_text(encoding="utf-8")
+    ast.parse(min_route)
+    assert "app.schemas_tag" not in min_route

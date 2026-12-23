@@ -151,11 +151,32 @@ def generate_component(
         context["has_services"] = (project_root / "services").is_dir() and (
             "service" in selected_layers or (project_root / f"services/{entity_snake}.py").is_file()
         )
-    else:
-        context["has_models"] = True
-        context["has_schemas"] = True
-        context["has_repositories"] = True
-        context["has_services"] = True
+    elif config.architecture == Architecture.MODULAR:
+        context["has_models"] = "model" in selected_layers or (
+            project_root / f"modules/{entity_snake}/models.py"
+        ).is_file()
+        context["has_schemas"] = "schema" in selected_layers or (
+            project_root / f"modules/{entity_snake}/schemas.py"
+        ).is_file()
+        context["has_repositories"] = "repository" in selected_layers or (
+            project_root / f"modules/{entity_snake}/repository.py"
+        ).is_file()
+        context["has_services"] = "service" in selected_layers or (
+            project_root / f"modules/{entity_snake}/service.py"
+        ).is_file()
+    else:  # Architecture.MINIMAL
+        context["has_models"] = "model" in selected_layers or (
+            project_root / f"app/models_{entity_snake}.py"
+        ).is_file()
+        context["has_schemas"] = "schema" in selected_layers or (
+            project_root / f"app/schemas_{entity_snake}.py"
+        ).is_file()
+        context["has_repositories"] = "repository" in selected_layers or (
+            project_root / f"app/repository_{entity_snake}.py"
+        ).is_file()
+        context["has_services"] = "service" in selected_layers or (
+            project_root / f"app/service_{entity_snake}.py"
+        ).is_file()
 
     for layer in selected_layers:
         dest = _target_path(project_root, config.architecture, layer, entity_snake)

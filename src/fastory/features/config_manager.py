@@ -123,16 +123,9 @@ def prompt_missing_directories(project_root: Path, config: FastoryConfig) -> lis
         for idx in range(1, count + 1):
             custom_name = ask_text(
                 f"Name for custom directory {idx}/{count}:",
-                validate=lambda val: (
-                    bool(val.strip())
-                    and "/" not in val
-                    and "\\" not in val
-                    and val.strip() not in selected
-                    and not (project_root / val.strip()).exists()
-                )
-                or "Enter a unique, non-existing folder name without slashes",
+                validate=lambda val: _validate_custom_dir_input(val, selected, project_root),
             )
-            selected.append(to_snake_case(custom_name) or custom_name)
+            selected.append(validate_python_identifier(custom_name))
 
     return selected
 
@@ -205,6 +198,23 @@ def prompt_add_integration(config: FastoryConfig) -> Optional[str]:
     )
 
 
+def _validate_custom_dir_input(
+    val: str,
+    selected: list[str],
+    project_root: Optional[Path] = None,
+) -> bool | str:
+    """Validate custom directory name upfront (valid Python identifier and unique)."""
+    try:
+        snake = validate_python_identifier(val)
+    except ValueError as exc:
+        return str(exc)
+    if snake in selected:
+        return f"'{snake}' is already selected"
+    if project_root is not None and (project_root / snake).exists():
+        return f"'{snake}' already exists in {project_root}"
+    return True
+
+
 def prompt_custom_directories() -> list[str]:
     """Prompt user to pick standard directories (Yes/No) and add custom named directories."""
     _console.print("\n[bold #A78BFA]Custom Directory Structure[/bold #A78BFA]")
@@ -226,15 +236,9 @@ def prompt_custom_directories() -> list[str]:
         for idx in range(1, count + 1):
             custom_name = _ask_text(
                 f"Name for custom directory {idx}/{count}:",
-                validate=lambda val: (
-                    bool(val.strip())
-                    and "/" not in val
-                    and "\\" not in val
-                    and val.strip() not in selected
-                )
-                or "Enter a unique, valid folder name without slashes",
+                validate=lambda val: _validate_custom_dir_input(val, selected),
             )
-            selected.append(to_snake_case(custom_name) or custom_name)
+            selected.append(validate_python_identifier(custom_name))
 
     return selected
 
@@ -464,6 +468,10 @@ def apply_database(
     if db_url:
         append_unique_lines(project_root / ".env.example", [f"DATABASE_URL={db_url}"])
     _ensure_settings_fields(project_root, config.architecture, [("DATABASE_URL", 'DATABASE_URL: str = ""')])
+
+    if orm in (ORMType.SQLALCHEMY, ORMType.SQLMODEL) and config.architecture == Architecture.CUSTOM:
+        if "core" not in config.custom_dirs:
+            config.custom_dirs.append("core")
 
     config.database = database
     config.orm = orm

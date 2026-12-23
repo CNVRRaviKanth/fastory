@@ -131,6 +131,23 @@ def test_add_shows_database_when_orm_none_and_updates_custom_dirs_on_auth(tmp_pa
     cfg = FastoryConfig.load(project)
     assert {"routes", "core", "schemas"}.issubset(set(cfg.custom_dirs))
 
+    # Adding database+ORM on custom project also records "core" in custom_dirs
+    custom_db, _ = create_project(
+        "custom_db_app",
+        tmp_path,
+        architecture=Architecture.CUSTOM,
+        database=DatabaseType.NONE,
+        orm=ORMType.NONE,
+        auth=AuthType.NONE,
+        docker=False,
+        custom_dirs=["routes"],
+    )
+    monkeypatch.chdir(custom_db)
+    res_db = runner.invoke(app, ["add", "database", "--db", "sqlite", "--orm", "sqlalchemy"])
+    assert res_db.exit_code == 0, res_db.output
+    cfg_db = FastoryConfig.load(custom_db)
+    assert "core" in cfg_db.custom_dirs
+
 
 def test_add_only_shows_missing_integrations(tmp_path: Path, monkeypatch) -> None:
     from fastory.features import config_manager

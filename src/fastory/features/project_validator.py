@@ -157,7 +157,7 @@ def validate_project(
         )
 
     # 2. Architecture directories & __init__.py
-    if arch == Architecture.CUSTOM and config and config.custom_dirs:
+    if arch == Architecture.CUSTOM and config is not None:
         required_dirs, recommended_dirs = config.custom_dirs, []
     else:
         required_dirs, recommended_dirs = _expected_dirs(arch)

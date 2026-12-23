@@ -95,3 +95,22 @@ def test_check_validates_configured_integrations(tmp_path: Path) -> None:
     assert any("core/database.py" in m for m in messages)
     assert any("Dockerfile" in m for m in messages)
     assert bad_report.error_count >= 1
+
+
+def test_check_custom_empty_dirs_does_not_fallback_to_layered(tmp_path: Path) -> None:
+    from fastory.core.config import AuthType, DatabaseType, ORMType
+    from fastory.features.project_generator import create_project
+
+    custom_root, _ = create_project(
+        "empty_custom",
+        tmp_path,
+        architecture=Architecture.CUSTOM,
+        database=DatabaseType.NONE,
+        orm=ORMType.NONE,
+        auth=AuthType.NONE,
+        docker=False,
+        custom_dirs=[],
+    )
+    report = validate_project(custom_root)
+    assert report.error_count == 0
+    assert not any("models/" in r.message for r in report.results)

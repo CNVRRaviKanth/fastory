@@ -23,12 +23,16 @@ from app.schemas_{{ entity_snake }} import (
 )
 {% endif %}
 {% elif architecture == "modular" %}
+{% if has_schemas %}
 from modules.{{ entity_snake }}.schemas import (
     {{ entity_pascal }}Create,
     {{ entity_pascal }}Read,
     {{ entity_pascal }}Update,
 )
+{% endif %}
+{% if has_services %}
 from modules.{{ entity_snake }}.service import {{ entity_pascal }}Service
+{% endif %}
 {% else %}
 {% if has_schemas %}
 from schemas.{{ entity_snake }} import (
@@ -45,7 +49,7 @@ from services.{{ entity_snake }} import {{ entity_pascal }}Service
 router = APIRouter(prefix="/{{ entity_plural }}", tags=["{{ entity_pascal }}"])
 
 {% if crud %}
-{% if architecture == "minimal" or (architecture in ("layered", "custom") and not (has_services and has_schemas)) %}
+{% if architecture == "minimal" or not (has_services and has_schemas) %}
 _ITEMS_DB: dict[int, dict] = {}
 _NEXT_ID: int = 1
 

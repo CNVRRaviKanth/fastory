@@ -1,6 +1,6 @@
 """Repository layer for {{ entity_pascal }}."""
 
-{% if architecture != "modular" and not (has_models and has_schemas) %}
+{% if not (has_models and has_schemas) %}
 class {{ entity_pascal }}Repository:
     """Standalone in-memory repository stub for {{ entity_pascal }}."""
 
