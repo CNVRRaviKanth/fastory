@@ -12,6 +12,7 @@ from fastory.core.config import (
     CONFIG_FILENAME,
     Architecture,
     AuthType,
+    DatabaseType,
     FastoryConfig,
     ORMType,
 )
@@ -220,6 +221,19 @@ def validate_project(
                     )
                 )
 
+    if arch == Architecture.MODULAR and (project_root / "modules").is_dir():
+        for subdir in sorted((project_root / "modules").iterdir()):
+            if subdir.is_dir() and subdir.name not in IGNORED_DIRS:
+                if not (subdir / "__init__.py").is_file():
+                    report.results.append(
+                        CheckResult(
+                            "WARN",
+                            "Packages",
+                            f"Missing 'modules/{subdir.name}/__init__.py'",
+                            suggestion=f"Create 'modules/{subdir.name}/__init__.py'.",
+                        )
+                    )
+
     # 3. Dependencies check
     dep_file, dep_text = _read_dependencies(project_root)
     if dep_file is None:
@@ -254,23 +268,121 @@ def validate_project(
                         suggestion="Run `fastory add database` or add the ORM package manually.",
                     )
                 )
-            if config.auth == AuthType.JWT and "jwt" not in dep_text:
+            if config.database == DatabaseType.POSTGRESQL and "psycopg" not in dep_text:
                 report.results.append(
                     CheckResult(
                         "WARN",
                         "Dependencies",
-                        f"Configured JWT auth dependency ('pyjwt') not found in {dep_file}",
-                        suggestion="Run `fastory add auth` or add pyjwt to dependencies.",
+                        f"PostgreSQL driver ('psycopg') not found in {dep_file}",
+                        suggestion="Run `fastory add database` or add 'psycopg[binary]' to dependencies.",
                     )
                 )
+            if config.database == DatabaseType.MYSQL and "pymysql" not in dep_text:
+                report.results.append(
+                    CheckResult(
+                        "WARN",
+                        "Dependencies",
+                        f"MySQL driver ('pymysql') not found in {dep_file}",
+                        suggestion="Run `fastory add database` or add 'pymysql' to dependencies.",
+                    )
+                )
+            if config.auth == AuthType.JWT:
+                if "jwt" not in dep_text:
+                    report.results.append(
+                        CheckResult(
+                            "WARN",
+                            "Dependencies",
+                            f"Configured JWT auth dependency ('pyjwt') not found in {dep_file}",
+                            suggestion="Run `fastory add auth` or add pyjwt to dependencies.",
+                        )
+                    )
+                if "passlib" not in dep_text:
+                    report.results.append(
+                        CheckResult(
+                            "WARN",
+                            "Dependencies",
+                            f"Configured auth password hashing dependency ('passlib') not found in {dep_file}",
+                            suggestion="Run `fastory add auth` or add passlib[bcrypt] to dependencies.",
+                        )
+                    )
+
+    # 3b. Configured integrations files (Database/ORM, Auth, Docker)
+    if config:
+        if config.orm in (ORMType.SQLALCHEMY, ORMType.SQLMODEL):
+            db_file = "app/database.py" if arch == Architecture.MINIMAL else "core/database.py"
+            if (project_root / db_file).is_file():
+                report.results.append(CheckResult("PASS", "Database", f"Found {db_file} ({config.database.value}/{config.orm.value})"))
+            else:
+                report.results.append(
+                    CheckResult(
+                        "ERROR",
+                        "Database",
+                        f"Missing {db_file} for configured {config.orm.value} ORM",
+                        suggestion="Run `fastory add database --force` to regenerate database setup.",
+                    )
+                )
+
+        if config.auth == AuthType.JWT:
+            if arch == Architecture.MINIMAL:
+                auth_files = ["app/security.py", "app/auth_schemas.py", "app/auth_routes.py"]
+            elif arch == Architecture.MODULAR:
+                auth_files = ["core/security.py", "modules/auth/schemas.py", "modules/auth/router.py"]
+            else:
+                auth_files = ["core/security.py", "schemas/auth.py", "routes/auth.py"]
+
+            for rel_file in auth_files:
+                if (project_root / rel_file).is_file():
+                    report.results.append(CheckResult("PASS", "Auth", f"Found {rel_file}"))
+                else:
+                    report.results.append(
+                        CheckResult(
+                            "ERROR",
+                            "Auth",
+                            f"Missing {rel_file} for configured JWT authentication",
+                            suggestion="Run `fastory add auth --force` to regenerate auth files.",
+                        )
+                    )
+
+        if config.docker:
+            for rel_file in ("Dockerfile", "docker-compose.yml", ".dockerignore"):
+                if (project_root / rel_file).is_file():
+                    report.results.append(CheckResult("PASS", "Docker", f"Found {rel_file}"))
+                else:
+                    report.results.append(
+                        CheckResult(
+                            "WARN",
+                            "Docker",
+                            f"Missing {rel_file} for configured Docker setup",
+                            suggestion="Run `fastory add docker --force` to regenerate Docker files.",
+                        )
+                    )
 
     # 4. Environment configuration check
     env_example = project_root / ".env.example"
     env_file = project_root / ".env"
     if env_example.is_file():
         report.results.append(CheckResult("PASS", "Environment", "Found .env.example"))
+        expected_keys = _parse_env_keys(env_example)
+        if config:
+            if config.database != DatabaseType.NONE and "DATABASE_URL" not in expected_keys:
+                report.results.append(
+                    CheckResult(
+                        "WARN",
+                        "Environment",
+                        "Missing 'DATABASE_URL' in .env.example for configured database",
+                        suggestion="Add DATABASE_URL to .env.example or run `fastory add database --force`.",
+                    )
+                )
+            if config.auth == AuthType.JWT and "SECRET_KEY" not in expected_keys:
+                report.results.append(
+                    CheckResult(
+                        "WARN",
+                        "Environment",
+                        "Missing 'SECRET_KEY' in .env.example for configured JWT auth",
+                        suggestion="Add SECRET_KEY to .env.example or run `fastory add auth --force`.",
+                    )
+                )
         if env_file.is_file():
-            expected_keys = _parse_env_keys(env_example)
             actual_keys = _parse_env_keys(env_file)
             missing_keys = sorted(expected_keys - actual_keys)
             if missing_keys:

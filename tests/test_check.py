@@ -57,3 +57,41 @@ def test_check_minimal_checks_schemas_file(tmp_path: Path) -> None:
     report = validate_project(project)
     messages = [r.message for r in report.results]
     assert any("app/schemas.py" in m for m in messages)
+
+
+def test_check_validates_configured_integrations(tmp_path: Path) -> None:
+    res = runner.invoke(
+        app,
+        [
+            "create",
+            "full_chk",
+            "--arch",
+            "layered",
+            "--db",
+            "postgresql",
+            "--orm",
+            "sqlalchemy",
+            "--auth",
+            "--docker",
+            "--dir",
+            str(tmp_path),
+        ],
+    )
+    assert res.exit_code == 0, res.output
+    project = tmp_path / "full_chk"
+
+    # Healthy project passes with 0 errors
+    ok_report = validate_project(project)
+    assert ok_report.error_count == 0
+    categories = {r.category for r in ok_report.results}
+    assert {"Database", "Auth", "Docker"}.issubset(categories)
+
+    # Deleting core/database.py and Dockerfile should be detected
+    (project / "core/database.py").unlink()
+    (project / "Dockerfile").unlink()
+
+    bad_report = validate_project(project)
+    messages = [r.message for r in bad_report.results]
+    assert any("core/database.py" in m for m in messages)
+    assert any("Dockerfile" in m for m in messages)
+    assert bad_report.error_count >= 1
