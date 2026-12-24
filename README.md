@@ -1,4 +1,7 @@
-# Fastory
+<h1>
+  <img src="assets/logo.png" alt="Fastory Logo" width="72" align="absmiddle" />
+  Fastory
+</h1>
 
 **Version:** 0.2.2 | **Python:** >=3.10 | **License:** MIT
 
